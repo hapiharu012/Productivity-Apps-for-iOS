@@ -9,8 +9,8 @@ import SwiftUI
 
 struct FilterDropdownView: View {
   @ObservedObject var todoModel: TodoViewModel
-  @ObservedObject var theme: ThemeViewModel
-  @Environment(\.colorScheme) var colorScheme
+  @Environment(\.appTheme) private var theme
+  @Environment(\.colorScheme) private var colorScheme
   @State private var autoCloseTask: DispatchWorkItem?
 
   private enum Constants {
@@ -21,13 +21,15 @@ struct FilterDropdownView: View {
     static let sectionLabelFontSize: CGFloat = 12
     static let itemHeight: CGFloat = 33
     static let itemCornerRadius: CGFloat = 10
-    static let itemBackgroundOpacity: Double = 0.3
     static let checkmarkSize: CGFloat = 16
+  }
+
+  private var resolvedSurfaceScheme: ColorScheme {
+    theme.palette.surfaceScheme.resolve(for: colorScheme)
   }
 
   var body: some View {
     VStack(spacing: 0) {
-      // Header button to toggle dropdown
       Button(action: {
         withAnimation(.easeInOut(duration: 0.3)) {
           todoModel.isFilterExpanded.toggle()
@@ -36,34 +38,28 @@ struct FilterDropdownView: View {
         HStack {
           Text(filterSummary)
             .font(.system(size: 14))
-            .foregroundColor(textColor.opacity(0.7))
+            .foregroundStyle(theme.palette.onBackgroundSubtle.color)
 
           Spacer()
 
           Image(systemName: "chevron.down")
             .font(.system(size: 12))
-            .foregroundColor(textColor.opacity(0.7))
+            .foregroundStyle(theme.palette.onBackgroundSubtle.color)
             .rotationEffect(.degrees(todoModel.isFilterExpanded ? 180 : 0))
         }
         .padding(.horizontal, 16)
         .frame(height: Constants.headerHeight)
         .background(
           RoundedRectangle(cornerRadius: Constants.headerCornerRadius)
-            .fill(theme.rowColor.opacity(Constants.itemBackgroundOpacity))
+            .fill(theme.palette.backgroundElevated.color)
         )
       }
       .padding(.horizontal, Constants.horizontalPadding)
 
-      // Dropdown content
       if todoModel.isFilterExpanded {
         VStack(spacing: Constants.sectionSpacing) {
-          // Display section
           displaySection
-
-          // Sort by section
           sortBySection
-
-          // Sort order section
           sortOrderSection
         }
         .padding(.horizontal, Constants.horizontalPadding)
@@ -72,17 +68,14 @@ struct FilterDropdownView: View {
       }
     }
     .padding(.vertical, 8)
-    .background(theme.backgroundColor)
+    .background(theme.palette.background.color)
   }
 
   // MARK: - Helper Functions
 
-  /// 項目タップ時に3秒後に自動で閉じるタイマーをセット（既存のタイマーはリセット）
   private func scheduleAutoClose() {
-    // 既存のタイマーをキャンセル
     autoCloseTask?.cancel()
 
-    // 新しい3秒タイマーをセット
     let task = DispatchWorkItem {
       withAnimation(.easeInOut(duration: 0.3)) {
         todoModel.isFilterExpanded = false
@@ -107,27 +100,27 @@ struct FilterDropdownView: View {
     VStack(alignment: .leading, spacing: 8) {
       Text("表示")
         .font(.system(size: Constants.sectionLabelFontSize))
-        .foregroundColor(sectionLabelColor)
+        .foregroundStyle(theme.palette.onBackground.color)
         .padding(.leading, 4)
 
       Button(action: {
         todoModel.showCompleted.toggle()
-        scheduleAutoClose()  // タップ時に3秒タイマーをセット
+        scheduleAutoClose()
       }) {
         HStack {
           Image(systemName: todoModel.showCompleted ? "eye" : "eye.slash")
             .font(.system(size: Constants.checkmarkSize))
-            .foregroundColor(displayButtonForegroundColor)
+            .foregroundStyle(displayButtonForegroundColor)
 
           Text(todoModel.showCompleted ? "完了タスク表示" : "完了タスク非表示")
             .font(.system(size: 14))
-            .foregroundColor(displayButtonForegroundColor)
+            .foregroundStyle(displayButtonForegroundColor)
 
           Spacer()
 
           Text("\(completedCount)")
             .font(.system(size: 12))
-            .foregroundColor(displayButtonForegroundColor.opacity(0.7))
+            .foregroundStyle(displayButtonSubtleForegroundColor)
         }
         .padding(.horizontal, 16)
         .frame(height: Constants.itemHeight)
@@ -144,7 +137,7 @@ struct FilterDropdownView: View {
     VStack(alignment: .leading, spacing: 8) {
       Text("並び替え基準")
         .font(.system(size: Constants.sectionLabelFontSize))
-        .foregroundColor(sectionLabelColor)
+        .foregroundStyle(theme.palette.onBackground.color)
         .padding(.leading, 4)
 
       Picker("", selection: $todoModel.sortBy) {
@@ -154,10 +147,11 @@ struct FilterDropdownView: View {
         }
       }
       .pickerStyle(.segmented)
-      .background(theme.rowColor)
+      .background(theme.palette.surface.color)
       .cornerRadius(9)
+      .environment(\.colorScheme, resolvedSurfaceScheme)
       .onChange(of: todoModel.sortBy) { _ in
-        scheduleAutoClose()  // ピッカー変更時に3秒タイマーをセット
+        scheduleAutoClose()
       }
     }
   }
@@ -167,7 +161,7 @@ struct FilterDropdownView: View {
     VStack(alignment: .leading, spacing: 8) {
       Text("並び順")
         .font(.system(size: Constants.sectionLabelFontSize))
-        .foregroundColor(sectionLabelColor)
+        .foregroundStyle(theme.palette.onBackground.color)
         .padding(.leading, 4)
 
       Picker("", selection: $todoModel.sortOrder) {
@@ -177,10 +171,11 @@ struct FilterDropdownView: View {
         }
       }
       .pickerStyle(.segmented)
-      .background(theme.rowColor)
+      .background(theme.palette.surface.color)
       .cornerRadius(9)
+      .environment(\.colorScheme, resolvedSurfaceScheme)
       .onChange(of: todoModel.sortOrder) { _ in
-        scheduleAutoClose()  // ピッカー変更時に3秒タイマーをセット
+        scheduleAutoClose()
       }
     }
   }
@@ -190,52 +185,23 @@ struct FilterDropdownView: View {
     todoModel.todos.filter { $0.state }.count
   }
 
-  private var textColor: Color {
-    theme.getTodoItemForegroundColor(for: colorScheme) ? .white : .black
-  }
-
-  private var foregroundColor: Color {
-    theme.determineTheFontColor(for: colorScheme) ? .white : colorScheme == .dark ? .white : .black
-  }
-
-  // 非選択時のテキスト色（完了済みボタン用）
-  private var unselectedTextColor: Color {
-    if colorScheme == .dark {
-      return .white.opacity(0.85)
-    } else {
-      return .black.opacity(0.75)
-    }
-  }
-
-  // セクションラベルの色（AddTodoViewと同じロジック）
-  private var sectionLabelColor: Color {
-    theme.determineTheFontColor(for: colorScheme) ? .white : colorScheme == .dark ? .white : .black
-  }
-
-  // 表示フィルターボタンの前景色（AddTodoViewのsaveButtonForegroundColorと同じロジック）
   private var displayButtonForegroundColor: Color {
-    theme.getSaveButtonForegroudColor() ? .black : colorScheme == .dark ? .black : .white
+    todoModel.showCompleted ? theme.palette.onAccent.color : theme.palette.onBackground.color
   }
 
-  // 表示フィルターボタンの背景色（showCompletedの状態に応じて明度を調整）
+  private var displayButtonSubtleForegroundColor: Color {
+    todoModel.showCompleted ? theme.palette.onAccent.color.opacity(0.75) : theme.palette.onBackgroundSubtle.color
+  }
+
   private var displayButtonBackgroundColor: Color {
-    if todoModel.showCompleted {
-      // 完了タスク表示中: 通常のアクションカラー
-      return theme.accentColor
-    } else {
-      // 完了タスク非表示中: 明度を下げて視覚的に区別
-      return theme.accentColor.opacity(0.6)
-    }
+    todoModel.showCompleted ? theme.palette.accent.color : theme.palette.backgroundElevated.color
   }
 
-  // 並び順の表示テキストを並び替え基準に応じて変更
   private func sortOrderText(for order: TodoViewModel.SortOrder) -> String {
     switch todoModel.sortBy {
     case .priority:
-      // 優先度の場合
       return order == .ascending ? "高い順" : "低い順"
     case .deadline:
-      // 期日の場合
       return order == .ascending ? "早い順" : "遅い順"
     }
   }
@@ -245,41 +211,15 @@ struct FilterDropdownView: View {
 struct FilterDropdownView_Previews: PreviewProvider {
   static var previews: some View {
     Group {
-      // ミッドナイトブルー
-      FilterDropdownView(
-        todoModel: TodoViewModel(context: PersistenceController.preview.container.viewContext),
-        theme: ThemeViewModel(forPreview: 0)
-      )
-      .background(themeData[0].backColor)
-      .previewDisplayName("ミッドナイトブルー")
-      .previewLayout(.sizeThatFits)
-
-      // モノトーンミニマル
-      FilterDropdownView(
-        todoModel: TodoViewModel(context: PersistenceController.preview.container.viewContext),
-        theme: ThemeViewModel(forPreview: 1)
-      )
-      .background(themeData[1].backColor)
-      .previewDisplayName("モノトーンミニマル")
-      .previewLayout(.sizeThatFits)
-
-      // リフレッシュ
-      FilterDropdownView(
-        todoModel: TodoViewModel(context: PersistenceController.preview.container.viewContext),
-        theme: ThemeViewModel(forPreview: 2)
-      )
-      .background(themeData[2].backColor)
-      .previewDisplayName("リフレッシュ")
-      .previewLayout(.sizeThatFits)
-
-      // フォレストクリーム
-      FilterDropdownView(
-        todoModel: TodoViewModel(context: PersistenceController.preview.container.viewContext),
-        theme: ThemeViewModel(forPreview: 3)
-      )
-      .background(themeData[3].backColor)
-      .previewDisplayName("フォレストクリーム")
-      .previewLayout(.sizeThatFits)
+      ForEach(ThemeCatalog.allThemes) { previewTheme in
+        FilterDropdownView(
+          todoModel: TodoViewModel(context: PersistenceController.preview.container.viewContext)
+        )
+        .environment(\.appTheme, previewTheme)
+        .background(previewTheme.palette.background.color)
+        .previewDisplayName(previewTheme.displayName)
+        .previewLayout(.sizeThatFits)
+      }
     }
   }
 }

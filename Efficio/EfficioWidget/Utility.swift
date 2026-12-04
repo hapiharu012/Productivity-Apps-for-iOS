@@ -28,17 +28,8 @@ struct Utility {
       return false
     }
   }
-  static func colorize(priority: Int16) -> Color {
-    switch priority {
-    case 3: // 高
-      return .pink
-    case 2: // 中
-      return .green
-    case 1: // 低
-      return .blue
-    default:
-      return .clear
-    }
+  static func colorize(priority: Int16, theme: AppTheme = ThemeCatalog.midnightBlue) -> Color {
+    theme.priorityIndicatorColor(for: priority)
   }
 
   static func createDummyTodos(context: NSManagedObjectContext) -> [Todo] {
@@ -61,9 +52,7 @@ struct Utility {
     var filtered = todos
 
     // App GroupのUserDefaultsから設定を取得
-    guard let sharedDefaults = UserDefaults(suiteName: "group.hapiharu012.Efficio.app") else {
-      return todos
-    }
+    let sharedDefaults = ThemeStorage.sharedDefaults
 
     let sortBy: SortCriteria = {
       if let savedValue = sharedDefaults.string(forKey: "FilterSortBy"),

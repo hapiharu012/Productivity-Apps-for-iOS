@@ -9,11 +9,14 @@ import SwiftUI
 
 @main
 struct EfficioApp: App {
-  
-  
+  init() {
+    ThemeStorage.migrateIfNeeded()
+  }
+
   var body: some Scene {
     WindowGroup {
       SprashView()
+        .applyAppThemeRoot()
     }
   }
 }

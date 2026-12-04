@@ -9,132 +9,111 @@ import SwiftUI
 
 struct TodoItemView: View {
   // MARK: - PROPERTIES
-  
+
   @ObservedObject var todoModel: TodoViewModel
   @ObservedObject var todo: Todo
-  
+  @Environment(\.appTheme) private var theme
+
   let calendar = Calendar.current
-  
-  // THEME
-  @ObservedObject var theme: ThemeViewModel
-  @Environment(\.colorScheme) var colorScheme
+
+  private var isHighPriority: Bool {
+    todo.wrappedPriority == 3
+  }
+
+  private var primaryItemColor: Color {
+    if todo.state {
+      return theme.palette.completed.color
+    }
+    return isHighPriority ? theme.palette.priorityHigh.color : theme.palette.onSurface.color
+  }
+
+  private var secondaryItemColor: Color {
+    if todo.state {
+      return theme.palette.completed.color
+    }
+    return isHighPriority ? theme.palette.priorityHigh.color : theme.palette.onSurfaceSubtle.color
+  }
+
+  private var badgeBorderColor: Color {
+    if todo.state {
+      return theme.palette.completed.color
+    }
+    return isHighPriority ? theme.palette.priorityHigh.color : theme.palette.border.color
+  }
+
   // MARK: - BODY
-  
+
   var body: some View {
-    
-    
     HStack {
       // MARK: - CHECKMARK
       Image(systemName: todo.state ? "checkmark.circle" : "circle")
         .resizable()
         .scaledToFit()
         .frame(width: 20, height: 20)
-        .foregroundColor(todo.state ? .gray : (priorityJudgment(priority: todo.wrappedPriority) ? .red : theme.getTodoItemForegroundColor(for: colorScheme) ? .white : .black))
-      // MARK: - CHECKMARK ONTAPGESTURE
+        .foregroundStyle(primaryItemColor)
         .onTapGesture {
           todoModel.toggleTodoState(for: todo)
           UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         }
+
       // MARK: - TODO NAME
       Text(todo.wrappedName)
         .font(.custom("HelveticaNeue", size: 15)).bold()
-      
-        .foregroundColor(todo.state ? .gray : (priorityJudgment(priority: todo.wrappedPriority) ? Color("priority_high") : theme.getTodoItemForegroundColor(for: colorScheme) ? .white : .black))
-        .strikethrough(todo.state, color: .black)
+        .foregroundStyle(primaryItemColor)
+        .strikethrough(todo.state, color: theme.palette.completed.color)
         .offset(x: 10)
+
       Spacer()
+
       // MARK: - DEADLINE
       if todo.deadline_date != nil || todo.deadline_time != nil {
         VStack(alignment: .leading) {
-          if todo.deadline_date != nil {
+          if let deadlineDate = todo.deadline_date {
             HStack {
               Image(systemName: "calendar")
-              Text(calendar.formatDateAndOptimization(date : todo.deadline_date!))
+              Text(calendar.formatDateAndOptimization(date: deadlineDate))
             }
           }
-          if todo.deadline_time != nil{
+          if let deadlineTime = todo.deadline_time {
             HStack {
               Image(systemName: "clock")
-              Text(calendar.formatTime(date: todo.deadline_time!))
+              Text(calendar.formatTime(date: deadlineTime))
             }
           } else {
             HStack {
               Image(systemName: "clock")
               Text("00時00分")
-            }.hidden()
+            }
+            .hidden()
           }
         }
-        //フォントのサイズ変更
         .font(.custom("HelveticaNeue", size: 11))
-        .foregroundColor(todo.state ? .gray : (priorityJudgment(priority: todo.wrappedPriority) ? .red : theme.getTodoItemForegroundColor(for: colorScheme) ? .white : .black))
-        .opacity(0.5)
+        .foregroundStyle(secondaryItemColor)
       }
+
       // MARK: - PRIORITY
       if todo.priority != 0 {
         Text(PriorityUtils.priorityText(for: todo.priority))
           .font(.footnote)
-          .foregroundColor(todo.state ? .gray : (priorityJudgment(priority: todo.wrappedPriority) ? Color("priority_high") : .black))
-          .opacity(0.5)
+          .foregroundStyle(secondaryItemColor)
           .padding(3)
           .frame(minWidth: 62)
           .overlay(
-            Capsule().stroke(todo.state ? .gray : (priorityJudgment(priority: todo.wrappedPriority) ? Color("priority_high") : .black), lineWidth: 0.75)
-              .opacity(0.5)
+            Capsule()
+              .stroke(badgeBorderColor, lineWidth: 0.85)
           )
       } else {
         Text(PriorityUtils.priorityText(for: todo.priority))
           .font(.footnote)
-          .opacity(0.5)
           .padding(3)
           .frame(minWidth: 62)
-          .overlay(
-            Capsule().stroke(todo.state ? .gray : (priorityJudgment(priority: todo.wrappedPriority) ? Color("priority_high") : .black), lineWidth: 0.75)
-              .opacity(0.5)
-          )
           .hidden()
       }
-    } //: HSTACK
+    }
     .background(.clear)
-    
-    // MARK: - ONTAPGESTURE
+    .contentShape(Rectangle())
     .onTapGesture {
-      // 編集画面のsheetが出るようにする
       todoModel.editTodo(todo: todo)
     }
-  }// END: BODY
-  
-  // MARK: - FUNCTIONS
-  
-  
-// MARK: - PRIORITY JUDGMENT
-  private func priorityJudgment (priority: Int16) -> Bool {
-    return priority == 3
   }
-  
-  
-} //: TODOITEMVIEW
-
-
-// MARK: - PREVIEW
-
-//struct TodoItemView_Previews: PreviewProvider {
-//  static var previews: some View {
-//    let todo = Todo(context: PersistenceController.preview.container.viewContext)
-//    todo.name = "サンプルTodo"
-//    todo.priority = 1
-//    todo.state = false
-//    todo.deadline_date = Date()
-//    todo.deadline_time = Date()
-//    todo.id = UUID()
-//
-////    todo.name = "サンプルTodo"
-////    todo.priority = ""
-////    todo.state = false
-////    todo.deadline = nil
-////    todo.id = UUID()
-//
-////    return TodoItemView(todoModel: TodoViewModel(), todo: todo)
-//    return TodoItemView(todoModel: TodoViewModel(context: PersistenceController.shared.container.viewContext), todo: todo,theme: ThemeViewModel.shared)
-//      .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
-//  }
-//}
+}

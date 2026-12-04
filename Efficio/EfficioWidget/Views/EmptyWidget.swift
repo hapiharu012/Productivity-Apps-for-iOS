@@ -6,25 +6,29 @@
 //
 
 import SwiftUI
+import WidgetKit
 
 struct EmptyWidget: View {
-  var point:CGFloat
-  var body: some View {
-    
-    Text("全てのタスクが完了しました。")
-//      .font(.caption)
-      .font(.system(size: point, weight: .light, design: .default))
-      .foregroundStyle(.gray)
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-//      .widgetBackground(Color("BtoW"))
-      .widgetBackground(Color("WidgetBackground"))
+  var point: CGFloat
+  @Environment(\.appTheme) private var theme
+  @Environment(\.widgetRenderingMode) private var renderingMode
 
-  } //: BODY
-} //: VIEW
+  private var messageColor: Color {
+    renderingMode == .fullColor ? theme.palette.onSurfaceSubtle.color : .secondary
+  }
+
+  var body: some View {
+    Text("全てのタスクが完了しました。")
+      .font(.system(size: point, weight: .light, design: .default))
+      .foregroundStyle(messageColor)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
 
 // MARK: - PREVIEW
 struct EmptyWidget_Previews: PreviewProvider {
   static var previews: some View {
     EmptyWidget(point: 10)
+      .environment(\.appTheme, ThemeCatalog.midnightBlue)
   }
 }

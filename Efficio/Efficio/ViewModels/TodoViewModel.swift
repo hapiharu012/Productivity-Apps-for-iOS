@@ -39,7 +39,7 @@ class TodoViewModel: ObservableObject {
   @Published var errorMessage = ""
 
   // MARK: - FILTER AND SORT PROPERTIES
-  private static let sharedDefaults = UserDefaults(suiteName: "group.hapiharu012.Efficio.app")!
+  private static let sharedDefaults = ThemeStorage.sharedDefaults
 
   @Published var isFilterExpanded: Bool = false
   @Published var showCompleted: Bool = {  // 完了済みタスクを表示するか

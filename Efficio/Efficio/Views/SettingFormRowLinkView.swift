@@ -46,7 +46,7 @@ struct SettingFormRowLinkView: View {
           Image(systemName: "chevron.right")
             .font(.system(size: 14, weight: .semibold, design: .rounded))
         }
-        .accentColor(Color(.systemGray2))
+        .tint(Color(.systemGray2))
       }
   }
   func reviewApp(){

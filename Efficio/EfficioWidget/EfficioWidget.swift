@@ -8,142 +8,108 @@
 import WidgetKit
 import SwiftUI
 
+// MARK: - PROVIDER
 
-
-/**
- 表示データと表示時刻の作成
- */
-//  MARK: - PROVIDER
 struct Provider: TimelineProvider {
-  
-  // ウィジェットの初期表示
-  
-  
   func placeholder(in context: Context) -> SimpleEntry {
-    SimpleEntry(date: Date(), emoji: "😀")
+    SimpleEntry(date: Date(), theme: ThemeCatalog.midnightBlue)
   }
-  
-  // 一時的な（最初の）ビュー＆Widget Galleryのプレビュー
-  
-  func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> ()) {
-    let entry = SimpleEntry(date: Date(), emoji: "😀")
+
+  func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> Void) {
+    let entry = SimpleEntry(date: Date(), theme: ThemeStorage.currentTheme())
     completion(entry)
   }
-  
-  // 時間と共に変化させる間隔とビュー
-  
-  func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> ()) {
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<SimpleEntry>) -> Void) {
     var entries: [SimpleEntry] = []
-    
-    // Generate a timeline consisting of five entries an hour apart, starting from the current date.
+    let currentTheme = ThemeStorage.currentTheme()
     let currentDate = Date()
+
     for hourOffset in 0 ..< 5 {
-      let entryDate = Calendar.current.date(byAdding: .hour, value: hourOffset, to: currentDate)!
-      let entry = SimpleEntry(date: entryDate, emoji: "😀")
-      entries.append(entry)
+      if let entryDate = Calendar.current.date(byAdding: .hour, value: hourOffset, to: currentDate) {
+        let entry = SimpleEntry(date: entryDate, theme: currentTheme)
+        entries.append(entry)
+      }
     }
-    
+
     let timeline = Timeline(entries: entries, policy: .atEnd)
     completion(timeline)
   }
 }
 
-
-/**
- TimelineEntryの構造を定義
- */
 // MARK: - SIMPLE ENTRY
+
 struct SimpleEntry: TimelineEntry {
   let date: Date
-  let emoji: String
+  let theme: AppTheme
 }
 
-
-/**
- アクティブのTimelineEntryを反映させるビューを構築
- */
 // MARK: - EFFICIO WIDGET ENTRY VIEW
-struct EfficioWidgetEntryView : View {
+
+struct EfficioWidgetEntryView: View {
+  var entry: SimpleEntry = SimpleEntry(date: Date(), theme: ThemeCatalog.midnightBlue)
+
   @Environment(\.widgetFamily) var family
-  @FetchRequest(entity: Todo.entity(),
-               sortDescriptors: [
-                 NSSortDescriptor(keyPath: \Todo.order, ascending: true)
-               ]
-  ) var todos:FetchedResults<Todo>
+  @FetchRequest(
+    entity: Todo.entity(),
+    sortDescriptors: [
+      NSSortDescriptor(keyPath: \Todo.order, ascending: true)
+    ]
+  ) var todos: FetchedResults<Todo>
 
-
-//  var todos = TodoViewModel(context: PersistenceController.shared.container.viewContext).todos
-
-  // アプリの設定に基づいてフィルタリング・ソートされたTodo
   private var filteredAndSortedTodos: [Todo] {
     Utility.filterAndSortTodos(Array(todos))
   }
 
-  //MARK: - BODY
   var body: some View {
-    //MARK: - SWITCH
-    switch family {
-    case .systemSmall:
-      EfficioWidgetSmallView(todos: filteredAndSortedTodos)
-    case .systemMedium:
-      EfficioWidgetMediumView(todos: filteredAndSortedTodos)
-    case .accessoryCircular:
-      EfficioWidgetCircular()
-    case .accessoryRectangular:
-      EfficioWidgetRectangular(todos: filteredAndSortedTodos)
-    default:
-      fatalError()
+    Group {
+      switch family {
+      case .systemSmall:
+        EfficioWidgetSmallView(todos: filteredAndSortedTodos)
+      case .systemMedium:
+        EfficioWidgetMediumView(todos: filteredAndSortedTodos)
+      case .accessoryCircular:
+        EfficioWidgetCircular()
+      case .accessoryRectangular:
+        EfficioWidgetRectangular(todos: filteredAndSortedTodos)
+      default:
+        EfficioWidgetSmallView(todos: filteredAndSortedTodos)
+      }
     }
+    .environment(\.appTheme, entry.theme)
   }
-
 }
 
-
-/**
- Widgetの説明を定義
- */
 // MARK: - EFFICIO WIDGET
+
 struct EfficioWidget: Widget {
   let persistenceController = PersistenceController.shared
-  let kind: String = "EfficioWidget"
-  
+  let kind: String = ThemeStorage.widgetKind
+
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: kind, provider: Provider()) { _ in
-      EfficioWidgetEntryView()
+    StaticConfiguration(kind: kind, provider: Provider()) { entry in
+      EfficioWidgetEntryView(entry: entry)
         .environment(\.managedObjectContext, persistenceController.container.viewContext)
     }
     .supportedFamilies(supportedFamilies)
     .configurationDisplayName("Efficio")
     .description("This is a widget where you can see your task list.")
   }
+
   private var supportedFamilies: [WidgetFamily] {
-          if #available(iOSApplicationExtension 16.0, *) {
-              return [
-                  .systemSmall,
-                  .systemMedium,
-//                  .systemLarge,
-//                  .systemExtraLarge,
-                  .accessoryCircular,
-                  .accessoryRectangular
-              ]
-          } else {
-              return [
-                  .systemSmall,
-                  .systemMedium,
-                  .systemLarge
-              ]
-          }
-      }
+    [
+      .systemSmall,
+      .systemMedium,
+      .accessoryCircular,
+      .accessoryRectangular
+    ]
+  }
 }
 
+// MARK: - EFFICIO WIDGET PREVIEWS
 
-/**
- プレビュー用
- */
-// MARK: - EFFICIO WIDGET_PREVIEWS
 struct EfficioWidget_Previews: PreviewProvider {
   static var previews: some View {
-    //        let context = PersistenceController.preview.container.viewContext
     EfficioWidgetEntryView()
       .previewContext(WidgetPreviewContext(family: .systemSmall))
     EfficioWidgetEntryView()
