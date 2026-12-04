@@ -6,29 +6,55 @@
 //
 
 import SwiftUI
+import WidgetKit
 
 struct SmallWidgetTodoItemView: View {
   @ObservedObject var todo: Todo
+  @Environment(\.appTheme) private var theme
+  @Environment(\.widgetRenderingMode) private var renderingMode
+
+  private var isFullColor: Bool {
+    renderingMode == .fullColor
+  }
+
+  private var itemForegroundColor: Color {
+    guard isFullColor else {
+      return todo.state ? .secondary : .primary
+    }
+    if todo.state {
+      return theme.palette.completed.color
+    }
+    return Utility.determiningPriority(priority: todo.priority)
+      ? theme.palette.priorityHigh.color
+      : theme.palette.onSurface.color
+  }
+
+  private var indicatorColor: Color {
+    guard isFullColor else {
+      return todo.priority == 0 ? .clear : .secondary
+    }
+    return theme.priorityIndicatorColor(for: todo.priority)
+  }
+
   var body: some View {
     HStack {
       Image(systemName: todo.state ? "checkmark.circle" : "circle")
         .resizable()
         .scaledToFit()
         .frame(width: 12)
-        .foregroundColor(Utility.determiningPriority(priority: todo.priority) ? Color("priority_high") : Color("WidgetBackground"))
-      
+        .foregroundStyle(itemForegroundColor)
+
       Text(todo.name ?? "")
         .font(.custom("HelveticaNeue", size: 12))
-        .foregroundColor(Utility.determiningPriority(priority: todo.priority) ? Color("priority_high") : Color("WidgetBackground"))
         .lineLimit(1)
-        .foregroundColor(todo.state ? Color.gray : Color.primary)
-        .strikethrough(todo.state)
-      
+        .foregroundStyle(itemForegroundColor)
+        .strikethrough(todo.state, color: itemForegroundColor)
+
       Spacer()
-      
+
       Circle()
         .frame(width: 6, height: 12, alignment: .center)
-        .foregroundColor(Utility.colorize(priority: todo.priority))
-    } //: HSTACK
-  } //: BODY
-} //: TODO ITEM VIEW
+        .foregroundStyle(indicatorColor)
+    }
+  }
+}

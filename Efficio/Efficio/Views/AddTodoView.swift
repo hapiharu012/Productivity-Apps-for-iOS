@@ -1,5 +1,3 @@
-
-
 //
 //  AddTodoView.swift
 //  ToDo-List
@@ -10,47 +8,34 @@
 import SwiftUI
 import Combine
 
-
 struct AddTodoView: View {
   // MARK: - PROPERTIES
-  
+
   @Environment(\.managedObjectContext) var context
   @Environment(\.presentationMode) var presentationMode
-  
+  @Environment(\.appTheme) private var theme
+  @Environment(\.colorScheme) private var colorScheme
+
   @ObservedObject var todoModel: TodoViewModel
-  
+
   let priorities = [3, 2, 1] // 3: 高, 2: 中, 1: 低
-  let textLimit = 20 //最大文字数
-  
-  
+  let textLimit = 20 // 最大文字数
+
   @State private var dateSetting = false
   @State private var timeSetting = false
-  
-  // フォーカスが当たるTextFieldを、判断するためのenumを作成します。
+
   enum Field: Hashable {
     case text
     case no
   }
   @FocusState private var focusedField: Field?
-  
-  // THEME
-  @ObservedObject var theme: ThemeViewModel
-  
-  // 端末の環境設定を取得
-  @Environment(\.colorScheme) var colorScheme
-  
-  
-  let calendar = Calendar.current
-  
-#if os(iOS)
-  let width = Int(UIScreen.main.bounds.width)
-  let height = Int(UIScreen.main.bounds.height)
-#elseif os(macOS)
-  let width = NSScreen.main?.frame.width ?? 0
-  let height = NSScreen.main?.frame.height ?? 0
 
-#endif
- 
+  let calendar = Calendar.current
+
+  private var resolvedSurfaceScheme: ColorScheme {
+    theme.palette.surfaceScheme.resolve(for: colorScheme)
+  }
+
   // MARK: - BODY
   var body: some View {
     NavigationView {
@@ -67,7 +52,7 @@ struct AddTodoView: View {
       cleanup()
     }
   }
-  
+
   // MARK: - VIEW COMPONENTS
   private var mainContent: some View {
     VStack {
@@ -75,110 +60,111 @@ struct AddTodoView: View {
         .padding(.horizontal)
         .padding(.top, 10)
     }
-    .background(theme.backgroundColor)
+    .background(theme.palette.background.color)
     .navigationBarTitle("New Todo", displayMode: .inline)
-    .navigationBarItems(trailing: closeButton)
-    .toolbarBackground(theme.backgroundColor, for: .navigationBar)
+    .toolbar {
+      ToolbarItem(placement: .navigationBarTrailing) {
+        closeButton
+      }
+    }
+    .toolbarBackground(theme.palette.background.color, for: .navigationBar)
     .toolbarBackground(.visible, for: .navigationBar)
-    .toolbarColorScheme(theme.determineTheFontColor(for: colorScheme) ? .dark : .light)
+    .toolbarColorScheme(theme.palette.barScheme.resolve(for: colorScheme), for: .navigationBar)
   }
-  
+
   private var contentVStack: some View {
     VStack(alignment: .leading, spacing: 15) {
-          
       todoNameField
-
       prioritySection
-          
       deadlineSection
-      
       saveButton
-      
       Spacer()
     }
   }
-  
+
   private var todoNameField: some View {
     TextField("Todo", text: $todoModel.name)
       .focused($focusedField, equals: .text)
+      .foregroundStyle(theme.palette.onSurface.color)
       .padding()
-      .background(theme.rowColor)
+      .background(theme.palette.surface.color)
       .cornerRadius(9)
       .font(.system(size: 24, weight: .bold, design: .default))
+      .environment(\.colorScheme, resolvedSurfaceScheme)
       .onReceive(Just(todoModel.name)) { _ in
         if todoModel.name.count > textLimit {
           todoModel.name = String(todoModel.name.prefix(textLimit))
         }
       }
   }
-  
+
   private var prioritySection: some View {
     HStack {
       Text("優先度")
         .font(.footnote)
-        .foregroundColor(foregroundColor)
-      
+        .foregroundStyle(theme.palette.onBackground.color)
+
       Picker("優先度", selection: $todoModel.priority) {
         ForEach(priorities, id: \.self) { priorityValue in
-            Text(PriorityUtils.priorityText(for: Int16(priorityValue)))
-                .tag(Int16(priorityValue))
+          Text(PriorityUtils.priorityText(for: Int16(priorityValue)))
+            .tag(Int16(priorityValue))
         }
         .font(.footnote)
       }
       .pickerStyle(SegmentedPickerStyle())
-      .background(theme.rowColor)
+      .background(theme.palette.surface.color)
       .cornerRadius(9)
+      .environment(\.colorScheme, resolvedSurfaceScheme)
       .padding(.horizontal, 10)
-      
+
       if todoModel.priority != 0 {
         Button(action: {
           todoModel.priority = 0
         }) {
           Image(systemName: "clear")
-            .foregroundColor(theme.accentColor)
+            .foregroundStyle(theme.palette.onBackground.color)
             .font(.system(size: 20, weight: .bold, design: .default))
         }
       }
     }
     .padding(.top, 5)
   }
-  
+
   private var deadlineSection: some View {
     VStack {
       dateSection
       timeSection
     }
   }
-  
+
   private var dateSection: some View {
     HStack {
       VStack(alignment: .leading) {
         Text("日付")
           .font(.footnote)
-          .foregroundColor(foregroundColor)
-        
-        if todoModel.deadline_date != nil {
-          Text(calendar.formatDateAndOptimization(date: todoModel.deadline_date ?? Date()))
-            .foregroundColor(Color.blue)
+          .foregroundStyle(theme.palette.onBackground.color)
+
+        if let deadlineDate = todoModel.deadline_date {
+          Text(calendar.formatDateAndOptimization(date: deadlineDate))
+            .foregroundStyle(theme.palette.onBackgroundSubtle.color)
             .font(.footnote)
         } else {
           Text("none")
-            .foregroundColor(Color.blue)
             .font(.footnote)
             .hidden()
         }
       }
       Spacer()
-      
+
       if dateSetting {
         datePickerView
       } else {
         hiddenDatePickerView
       }
-      
+
       Spacer()
         .frame(width: 35)
-      
+
       Toggle(isOn: $dateSetting) {
         SwiftUI.EmptyView()
       }
@@ -186,17 +172,17 @@ struct AddTodoView: View {
     }
     .padding(.bottom, 6.5)
   }
-  
+
   private var timeSection: some View {
     HStack {
       VStack(alignment: .leading) {
         Text("日時")
           .font(.footnote)
-          .foregroundColor(foregroundColor)
-        
-        if todoModel.deadline_time != nil {
-          Text(calendar.formatTime(date: todoModel.deadline_time!))
-            .foregroundColor(Color.blue)
+          .foregroundStyle(theme.palette.onBackground.color)
+
+        if let deadlineTime = todoModel.deadline_time {
+          Text(calendar.formatTime(date: deadlineTime))
+            .foregroundStyle(theme.palette.onBackgroundSubtle.color)
             .font(.footnote)
         } else {
           Text(" ")
@@ -205,23 +191,23 @@ struct AddTodoView: View {
         }
       }
       Spacer()
-      
+
       if timeSetting {
         timePickerView
       } else {
         hiddenTimePickerView
       }
-      
+
       Toggle(isOn: $timeSetting) {
         SwiftUI.EmptyView()
       }
       .toggleStyle(CustomToggleStyle())
     }
   }
-  
+
   private var datePickerView: some View {
     Rectangle()
-      .fill(theme.backgroundColor)
+      .fill(theme.palette.background.color)
       .frame(width: 30, height: 40)
       .overlay(
         DatePicker(selection: dateBinding, displayedComponents: .date, label: {
@@ -239,16 +225,17 @@ struct AddTodoView: View {
         }
         .padding(.leading, -8)
         .padding(.trailing, -5)
-        .background(theme.rowColor)
+        .background(theme.palette.surface.color)
         .cornerRadius(9)
         .frame(width: 10, alignment: .leading)
         .environment(\.locale, Locale(identifier: "ja_JP"))
+        .environment(\.colorScheme, resolvedSurfaceScheme)
       )
   }
-  
+
   private var hiddenDatePickerView: some View {
     Rectangle()
-      .fill(theme.backgroundColor)
+      .fill(theme.palette.background.color)
       .frame(width: 10, height: 40)
       .overlay(
         DatePicker(selection: timeBinding, displayedComponents: .hourAndMinute, label: {
@@ -256,17 +243,17 @@ struct AddTodoView: View {
         })
         .padding(.leading, -8)
         .padding(.trailing, -5)
-        .background(theme.rowColor)
+        .background(theme.palette.surface.color)
         .cornerRadius(9)
         .frame(width: 10, alignment: .leading)
         .environment(\.locale, Locale(identifier: "ja_JP"))
         .hidden()
       )
   }
-  
+
   private var timePickerView: some View {
     Rectangle()
-      .fill(theme.backgroundColor)
+      .fill(theme.palette.background.color)
       .frame(width: 10, height: 40)
       .overlay(
         DatePicker(selection: timeBinding, displayedComponents: .hourAndMinute, label: {
@@ -283,33 +270,34 @@ struct AddTodoView: View {
           }
         }
         .padding(.leading, -8)
-        .background(theme.rowColor)
+        .background(theme.palette.surface.color)
         .cornerRadius(9)
         .frame(width: 10, alignment: .leading)
         .environment(\.locale, Locale(identifier: "ja_JP"))
+        .environment(\.colorScheme, resolvedSurfaceScheme)
       )
   }
-  
+
   private var hiddenTimePickerView: some View {
     Rectangle()
-      .fill(theme.backgroundColor)
+      .fill(theme.palette.background.color)
       .frame(width: 10, height: 40)
       .overlay(
         DatePicker(selection: timeBinding, displayedComponents: .hourAndMinute, label: {
           SwiftUI.EmptyView()
         })
         .padding(.leading, -8)
-        .background(theme.rowColor)
+        .background(theme.palette.surface.color)
         .cornerRadius(9)
         .frame(width: 10, alignment: .leading)
         .environment(\.locale, Locale(identifier: "ja_JP"))
         .hidden()
       )
   }
-  
+
   private var saveButton: some View {
     Button(action: {
-      if todoModel.name != "" {
+      if !todoModel.name.isEmpty {
         todoModel.writeTodo(context: context)
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
       } else {
@@ -325,23 +313,22 @@ struct AddTodoView: View {
         .font(.system(size: 24, weight: .bold, design: .default))
         .padding()
         .frame(minWidth: 0, maxWidth: .infinity)
-        .background(theme.accentColor)
+        .background(theme.palette.accent.color)
         .cornerRadius(9)
-        .foregroundColor(saveButtonForegroundColor)
+        .foregroundStyle(theme.palette.onAccent.color)
     }
   }
-  
+
   private var closeButton: some View {
     Button(action: {
       presentationMode.wrappedValue.dismiss()
       todoModel.isNewTodo = false
     }) {
       Image(systemName: "xmark")
-        .foregroundColor(theme.accentColor)
-        .padding()
+        .foregroundStyle(theme.palette.onBackground.color)
     }
   }
-  
+
   private var errorAlert: Alert {
     Alert(
       title: Text(todoModel.errorTitle),
@@ -352,29 +339,22 @@ struct AddTodoView: View {
       }
     )
   }
-  
+
   // MARK: - LIFECYCLE FUNCTIONS
-  
+
   private func setupInitialState() {
     focusedField = .text
     dateSetting = todoModel.deadline_date != nil
     timeSetting = todoModel.deadline_time != nil
   }
-  
+
   private func cleanup() {
     todoModel.resetForm()
     focusedField = .no
   }
-  
-  // MARK: - COMPUTED PROPERTIES
-  private var foregroundColor: Color {
-    theme.determineTheFontColor(for: colorScheme) ? .white : colorScheme == .dark ? .white : .black
-  }
-  
-  private var saveButtonForegroundColor: Color {
-    theme.getSaveButtonForegroudColor() ? .black : colorScheme == .dark ? .black : .white
-  }
-  
+
+  // MARK: - BINDINGS
+
   private var dateBinding: Binding<Date> {
     Binding<Date>(
       get: { self.todoModel.deadline_date ?? Date() },
@@ -383,7 +363,7 @@ struct AddTodoView: View {
       }
     )
   }
-  
+
   private var timeBinding: Binding<Date> {
     Binding<Date>(
       get: { self.todoModel.deadline_time ?? Date() },
@@ -392,16 +372,14 @@ struct AddTodoView: View {
       }
     )
   }
-  
-  // MARK: - HELPER FUNCTIONS
-} //: VIEW
+}
 
 // MARK: - PREVIEW
 
 struct AddTodoView_Previews: PreviewProvider {
   static var previews: some View {
-    AddTodoView(todoModel: TodoViewModel(context: PersistenceController.shared.container.viewContext), theme: ThemeViewModel.shared)
-    
+    AddTodoView(todoModel: TodoViewModel(context: PersistenceController.preview.container.viewContext))
       .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+      .environment(\.appTheme, ThemeCatalog.midnightBlue)
   }
 }

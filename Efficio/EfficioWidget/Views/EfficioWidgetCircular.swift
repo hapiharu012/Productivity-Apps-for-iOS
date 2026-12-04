@@ -9,26 +9,21 @@ import SwiftUI
 import WidgetKit
 
 struct EfficioWidgetCircular: View {
-  
-    var body: some View {
-        Link(destination: URL(string: "addTodo://")!) {
-          Circle().fill()
-            .foregroundColor(.white)
-            .shadow(radius: 2)
-          
-            .overlay(
-              Image(systemName: "note.text.badge.plus")
-                .resizable()
-                .foregroundColor(Color("WtoB"))
-                .scaledToFit()
-                .frame(width: 45)
-                .position(CGPoint(x: 33.0, y: 31.0))
-              )
-        } //: LINK
-//        .widgetBackground(Color("BtoW"))
-        .widgetBackground(Color("WidgetBackground"))
-    } //: BODY
-} //: VIEW
+  var body: some View {
+    Link(destination: URL(string: "addTodo://")!) {
+      ZStack {
+        AccessoryWidgetBackground()
+        Image(systemName: "note.text.badge.plus")
+          .resizable()
+          .scaledToFit()
+          .frame(width: 28)
+          .foregroundStyle(.primary)
+          .offset(x: 2, y: 0)
+      }
+    }
+    .widgetClearBackground()
+  }
+}
 
 // MARK: - PREVIEW
 struct EfficioWidgetCircular_Previews: PreviewProvider {

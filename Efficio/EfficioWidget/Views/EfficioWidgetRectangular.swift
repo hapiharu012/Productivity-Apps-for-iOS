@@ -9,76 +9,50 @@ import SwiftUI
 import WidgetKit
 
 struct EfficioWidgetRectangular: View {
-  @Environment(\.widgetFamily) var family
-  @State var todos: [Todo]
-  
-  
+  let todos: [Todo]
+
   var body: some View {
-    
-    if !todos.isEmpty {
-      // MARK: - FOREACH
-      ForEach(todos.prefix(2), id: \.id) { todo in
-        
-        // MARK: - BUTTON
-        if #available(iOS 17.0, *) {
-          Button(intent: TodoToggleIntent(todo:todo.id!.uuidString)) {
-            HStack {
-              Image(systemName: todo.state ? "checkmark.circle" : "circle")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 14)
-                .foregroundColor(Color("WidgetBackground"))
-              
-              Text(todo.name ?? "")
-                .font(.custom("HelveticaNeue", size: 13))
-                .foregroundColor(Color("WidgetBackground"))
-                .lineLimit(1)
-                .foregroundColor(todo.state ? Color.gray : Color.primary)
-                .strikethrough(todo.state)
-              
-              Spacer()
-              
-              
-            } //: HSTACK
-          }//: BUTTON
-          .buttonStyle(.plain)
-          .padding(.vertical, 2)
-          //        .widgetBackground(Color("WidgetBackground"))
-          .widgetBackground(Color("WidgetBackground"))
-        } else {
-          // Fallback on earlier versions
-          HStack {
-            Image(systemName: todo.state ? "checkmark.circle" : "circle")
-              .resizable()
-              .scaledToFit()
-              .frame(width: 14)
-              .foregroundColor(Color("WidgetBackground"))
-            
-            Text(todo.name ?? "")
-              .font(.custom("HelveticaNeue", size: 13))
-              .foregroundColor(Color("WidgetBackground"))
-              .lineLimit(1)
-              .foregroundColor(todo.state ? Color.gray : Color.primary)
-              .strikethrough(todo.state)
-            
-            Spacer()
-            
-            
-          } //: HSTACK
-          .padding(.vertical, 2)
-          .widgetBackground(Color("WidgetBackground"))
+    Group {
+      if !todos.isEmpty {
+        VStack(alignment: .leading, spacing: 4) {
+          ForEach(todos.prefix(2), id: \.id) { todo in
+            if #available(iOS 17.0, *), let todoID = todo.id?.uuidString {
+              Button(intent: TodoToggleIntent(todo: todoID)) {
+                rectangularRow(for: todo)
+              }
+              .buttonStyle(.plain)
+            } else {
+              rectangularRow(for: todo)
+            }
+          }
+          Spacer(minLength: 0)
         }
-      } //: FOREACH
-    }else {
-      EmptyWidget(point: 13)
-        .position(CGPoint(x: 56, y: 50))
-      //        .widgetBackground(Color("BtoW"))
-        .widgetBackground(Color("WidgetBackground"))
+      } else {
+        EmptyWidget(point: 13)
+      }
     }
-    
-  } //: BODY
-  
-} //: VIEW
+    .widgetClearBackground()
+  }
+
+  private func rectangularRow(for todo: Todo) -> some View {
+    let rowColor: Color = todo.state ? .secondary : .primary
+    return HStack {
+      Image(systemName: todo.state ? "checkmark.circle" : "circle")
+        .resizable()
+        .scaledToFit()
+        .frame(width: 14)
+        .foregroundStyle(rowColor)
+
+      Text(todo.name ?? "")
+        .font(.custom("HelveticaNeue", size: 13))
+        .lineLimit(1)
+        .foregroundStyle(rowColor)
+        .strikethrough(todo.state, color: rowColor)
+
+      Spacer()
+    }
+  }
+}
 
 // MARK: - PREVIEW
 struct EfficioWidgetRectangular_Previews: PreviewProvider {
